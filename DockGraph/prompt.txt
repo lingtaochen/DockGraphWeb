@@ -1,0 +1,165 @@
+You are working on a protein docking machine learning project.
+
+CONTEXT:
+- This is a protein–protein docking model.
+- I will run inference locally on my Mac first.
+- The final goal is to deploy a public web demo:
+  - Frontend: Vercel (Next.js)
+  - Backend: FastAPI (Python)
+
+DO NOT ask for confirmation. Directly implement a working full-stack system.
+
+---
+
+## 1. Understand the Project
+Read the entire repository and determine:
+- Model architecture and files
+- How docking inference is performed
+- Input format: TWO PDB FILES
+- Output format:
+  - ONE docked PDB file
+  - DockQ-related metrics (and similar scores if available)
+
+Confirm how:
+PDB_A + PDB_B → Docked_PDB + Metrics
+
+---
+
+## 2. Backend (FastAPI)
+
+Create a production-ready inference API.
+
+### Endpoint:
+POST /dock
+
+### Input:
+- Two uploaded PDB files:
+  - protein_a.pdb
+  - protein_b.pdb
+
+Use multipart/form-data file upload.
+
+---
+
+### Output:
+Return:
+- Docking metrics (JSON):
+  - dockq score
+  - interface RMSD (if available)
+  - additional metrics if model provides them
+- Docked structure output:
+  - downloadable PDB file OR file URL
+
+---
+
+### Requirements:
+- Load model ONCE at startup
+- Ensure fast inference on CPU (Mac local test first)
+- Save generated docked PDB temporarily for download
+- No HPC dependencies
+- Clean, modular inference code (inference separated from API)
+
+---
+
+## 3. Frontend (Next.js for Vercel)
+
+Create a `frontend/` folder.
+
+### UI Requirements:
+
+A clean research-grade protein docking demo UI:
+
+#### Inputs:
+- Upload box for Protein A (PDB file)
+- Upload box for Protein B (PDB file)
+
+#### Action:
+- "Run Docking Simulation" button
+
+#### Output panel:
+- DockQ score (highlighted)
+- Metrics table
+- Download button for docked PDB file
+
+---
+
+### UI Design Style:
+- Modern scientific dashboard
+- Clean card layout
+- Loading state during inference
+- Error handling for invalid files
+- Professional research demo appearance
+
+---
+
+## 4. Integration
+
+Frontend must:
+- Upload two PDB files
+- Call backend POST /dock
+- Display:
+  - metrics
+  - download link for docked PDB
+
+Backend URL must be configurable via environment variable:
+- LOCAL: http://localhost:8000
+- PROD: deployed backend URL
+
+---
+
+## 5. Project Structure
+
+Organize as:
+
+project/
+  backend/
+    api.py
+    inference.py
+    utils/
+  frontend/
+    app/ or pages/
+    components/
+  requirements.txt
+
+---
+
+## 6. Deployment Requirements
+
+Frontend:
+- Must be fully deployable on Vercel
+
+Backend:
+- Must be deployable separately (Render / Railway / similar)
+
+Constraints:
+- No hardcoded file paths
+- No HPC-specific dependencies
+- Fully local-testable on Mac first
+
+---
+
+## 7. Execution Rules
+
+- You MUST implement full working system
+- You MAY create or modify files freely
+- You MUST ensure local inference works before assuming deployment readiness
+- Do NOT output planning documents
+- Focus on end-to-end working web application
+
+---
+
+## 8. Final Goal
+
+A working web demo where:
+
+User flow:
+1. Upload Protein A PDB
+2. Upload Protein B PDB
+3. Click "Run Docking Simulation"
+4. Receive:
+   - DockQ metrics
+   - Downloadable docked PDB structure
+
+This system will be used as a public research showcase and deployed via:
+- Vercel (frontend)
+- Separate backend API service
