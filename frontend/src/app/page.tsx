@@ -195,7 +195,10 @@ export default function DockingDashboard() {
       });
 
       if (!response.ok) {
-        throw new Error("Docking inference failed on the server.");
+        if (response.status === 502 || response.status === 504 || response.status === 404) {
+          throw new Error("The backend server is currently offline. Please ensure your Mac server and tunnel are running.");
+        }
+        throw new Error("Docking prediction failed on the server.");
       }
 
       const data = await response.json();
@@ -208,7 +211,12 @@ export default function DockingDashboard() {
         output_url: `${baseUrl}${data.output_url}`
       });
     } catch (err: any) {
-      setError(err.message || "An unknown error occurred");
+      console.error(err);
+      if (err.name === "TypeError" && err.message.includes("fetch")) {
+        setError("The backend server is currently offline. Please ensure your Mac server and tunnel are running.");
+      } else {
+        setError(err.message || "An unexpected error occurred.");
+      }
     } finally {
       setLoading(false);
     }
@@ -330,12 +338,12 @@ export default function DockingDashboard() {
                 {loading ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    Simulating...
+                    Predicting...
                   </>
                 ) : (
                   <>
                     <Play className="w-5 h-5" />
-                    Run Docking Simulation
+                    Run Docking Prediction
                   </>
                 )}
               </button>
@@ -354,9 +362,9 @@ export default function DockingDashboard() {
                   <div className="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-4">
                     <Activity className="w-8 h-8 text-neutral-500" />
                   </div>
-                  <h3 className="text-lg font-medium text-white mb-2">No Simulation Run Yet</h3>
+                  <h3 className="text-lg font-medium text-white mb-2">No Prediction Yet</h3>
                   <p className="text-sm text-neutral-400 max-w-sm">
-                    Upload two PDB files and run the docking simulation to view the predicted interface metrics and structure.
+                    Upload two PDB files and run the docking prediction to view the predicted interface metrics and structure.
                   </p>
                 </div>
               )}
@@ -428,8 +436,8 @@ export default function DockingDashboard() {
                           <FileType className="w-5 h-5" />
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-white">Docked Complex</p>
-                          <p className="text-xs text-neutral-400">PDB Format • Ready for PyMOL</p>
+                          <p className="text-sm font-medium text-white">predicted_complex.pdb</p>
+                          <p className="text-xs text-neutral-400">PDB Format • Ready for Download</p>
                         </div>
                       </div>
                       <div className="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center group-hover:scale-105 transition-transform">
