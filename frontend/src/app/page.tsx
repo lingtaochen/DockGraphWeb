@@ -25,7 +25,12 @@ function InteractiveViewer({ pdbUrl, chainMapping }: { pdbUrl: string, chainMapp
       });
 
       try {
-        const response = await fetch(pdbUrl);
+        const response = await fetch(pdbUrl, {
+          headers: {
+            "Bypass-Tunnel-Reminder": "true",
+            "ngrok-skip-browser-warning": "true"
+          }
+        });
         const pdbData = await response.text();
         
         viewer.addModel(pdbData, "pdb");
@@ -183,6 +188,10 @@ export default function DockingDashboard() {
       const response = await fetch(`${baseUrl}/dock`, {
         method: "POST",
         body: formData,
+        headers: {
+          "Bypass-Tunnel-Reminder": "true",
+          "ngrok-skip-browser-warning": "true"
+        }
       });
 
       if (!response.ok) {
