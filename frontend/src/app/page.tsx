@@ -32,10 +32,48 @@ function InteractiveViewer({ pdbUrl, chainMapping }: { pdbUrl: string, chainMapp
       
       if (!viewerRef.current || !isMounted) return;
       
-      viewerRef.current.innerHTML = "";
-      viewer = $3Dmol.createViewer(viewerRef.current, {
+      const container = viewerRef.current;
+      container.innerHTML = "";
+      viewer = $3Dmol.createViewer(container, {
         backgroundColor: "#0a0a0a", // dark background matching UI
       });
+
+      // Override mouse bindings (Right-click -> Pan, Middle-click -> block)
+      container.addEventListener("contextmenu", (e) => e.preventDefault());
+      
+      const proxyMouse = (e: MouseEvent) => {
+        if (!e.isTrusted) return;
+        
+        // Block middle click
+        if (e.button === 1 || (e.buttons & 4)) {
+          e.stopPropagation();
+          e.preventDefault();
+          return;
+        }
+
+        // Convert right click to Ctrl+Left click (Pan)
+        if (e.button === 2 || (e.buttons & 2)) {
+          e.stopPropagation();
+          e.preventDefault();
+          const newEvent = new MouseEvent(e.type, {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: e.clientX,
+            clientY: e.clientY,
+            movementX: e.movementX,
+            movementY: e.movementY,
+            ctrlKey: true,
+            button: 0,
+            buttons: e.type === "mouseup" ? 0 : 1
+          });
+          e.target?.dispatchEvent(newEvent);
+        }
+      };
+
+      container.addEventListener("mousedown", proxyMouse, true);
+      container.addEventListener("mousemove", proxyMouse, true);
+      container.addEventListener("mouseup", proxyMouse, true);
 
       try {
         const response = await fetch(pdbUrl, {
@@ -161,7 +199,7 @@ function InteractiveViewer({ pdbUrl, chainMapping }: { pdbUrl: string, chainMapp
         )}
       </div>
       <p className="text-xs text-neutral-500 text-center">
-        Left-click: Rotate • Scroll: Zoom
+        <span className="font-medium text-white">Left-click:</span> Rotate • <span className="font-medium text-white">Right-click:</span> Pan • <span className="font-medium text-white">Scroll:</span> Zoom
       </p>
     </div>
   );
