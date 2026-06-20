@@ -9,6 +9,19 @@ function InteractiveViewer({ pdbUrl, chainMapping }: { pdbUrl: string, chainMapp
   const [mode, setMode] = useState<"cartoon" | "surface">("cartoon");
   const [colorMode, setColorMode] = useState<"protein" | "chain">("protein");
 
+  const colors = ["#6366f1", "#10b981", "#f43f5e", "#eab308", "#a855f7", "#ec4899", "#06b6d4"];
+  const chainColorMap = React.useMemo(() => {
+    const map: Record<string, string> = {};
+    let idx = 0;
+    ["Protein A", "Protein B"].forEach((p) => {
+      chainMapping[p as keyof typeof chainMapping]?.forEach((c) => {
+        map[c] = colors[idx % colors.length];
+        idx++;
+      });
+    });
+    return map;
+  }, [chainMapping]);
+
   useEffect(() => {
     let viewer: any = null;
     let isMounted = true;
@@ -35,10 +48,6 @@ function InteractiveViewer({ pdbUrl, chainMapping }: { pdbUrl: string, chainMapp
         
         viewer.addModel(pdbData, "pdb");
 
-        const colors = ["#6366f1", "#10b981", "#f43f5e", "#eab308", "#a855f7", "#ec4899", "#06b6d4"];
-        const chainColors: Record<string, string> = {};
-        let colorIdx = 0;
-
         const colorfunc = (atom: any) => {
           const chain = atom.chain || "default";
           
@@ -50,11 +59,7 @@ function InteractiveViewer({ pdbUrl, chainMapping }: { pdbUrl: string, chainMapp
             }
             return "#f43f5e"; // Fallback
           } else {
-            if (!chainColors[chain]) {
-              chainColors[chain] = colors[colorIdx % colors.length];
-              colorIdx++;
-            }
-            return chainColors[chain];
+            return chainColorMap[chain] || "#f43f5e";
           }
         };
 
@@ -139,9 +144,24 @@ function InteractiveViewer({ pdbUrl, chainMapping }: { pdbUrl: string, chainMapp
              </div>
           </div>
         )}
+        {colorMode === "chain" && (
+          <div className="absolute bottom-4 left-4 z-10 flex gap-6 bg-black/80 backdrop-blur-md p-4 rounded-xl border border-white/10 pointer-events-none">
+            {["Protein A", "Protein B"].map(protein => (
+              <div key={protein} className="flex flex-col gap-2">
+                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider">{protein}</span>
+                {chainMapping[protein as keyof typeof chainMapping]?.map(chain => (
+                  <div key={chain} className="flex items-center gap-2">
+                    <div className="w-3 h-3 rounded-full" style={{ backgroundColor: chainColorMap[chain] }}></div>
+                    <span className="text-xs font-medium text-white">Chain {chain}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <p className="text-xs text-neutral-500 text-center">
-        Left-click to rotate • Scroll to zoom • Right-click to pan
+        Left-click: Rotate • Scroll: Zoom
       </p>
     </div>
   );
@@ -353,9 +373,7 @@ export default function DockingDashboard() {
           {/* Output Panel */}
           <div className="lg:col-span-7">
             <div className="bg-neutral-900/50 border border-white/10 rounded-2xl p-6 backdrop-blur-xl h-full flex flex-col">
-              <h2 className="text-xl font-medium mb-6 text-white flex items-center gap-2">
-                Results
-              </h2>
+
 
               {!result && !loading && (
                 <div className="flex-1 border-2 border-dashed border-white/5 rounded-xl flex flex-col items-center justify-center text-center p-8">
@@ -381,24 +399,8 @@ export default function DockingDashboard() {
 
               {result && (
                 <div className="flex-1 space-y-6 flex flex-col">
-                  {/* Highlighted DockQ Card */}
-                  <div className="bg-gradient-to-br from-indigo-500/10 to-purple-500/10 border border-indigo-500/20 rounded-xl p-8 flex flex-col items-center justify-center text-center relative overflow-hidden">
-                    <div className="absolute top-0 right-0 p-4 opacity-10">
-                      <Activity className="w-32 h-32" />
-                    </div>
-                    <p className="text-sm font-medium text-indigo-300 tracking-wider uppercase mb-2">
-                      Predicted DockQ Score
-                    </p>
-                    <h3 className="text-6xl font-bold text-white tracking-tighter">
-                      {result.metrics.dockq_score.toFixed(3)}
-                    </h3>
-                    <p className="text-sm text-indigo-200 mt-4 max-w-sm">
-                      {result.metrics.dockq_score >= 0.8 ? "High Quality" : result.metrics.dockq_score >= 0.49 ? "Medium Quality" : result.metrics.dockq_score >= 0.23 ? "Acceptable" : "Incorrect"} Predicted Quality
-                    </p>
-                  </div>
-
                   {/* Interactive 3D Viewer */}
-                  <div className="pt-4 border-t border-white/10">
+                  <div>
                     <InteractiveViewer pdbUrl={result.output_url} chainMapping={result.chain_mapping} />
                   </div>
 
@@ -413,7 +415,7 @@ export default function DockingDashboard() {
                       </thead>
                       <tbody className="divide-y divide-white/5">
                         <tr className="hover:bg-white/[0.02] transition-colors">
-                          <td className="px-6 py-4 font-medium text-white">DockQ Score (Confidence)</td>
+                          <td className="px-6 py-4 font-medium text-white">Confidence</td>
                           <td className="px-6 py-4 text-right font-mono">{result.metrics.dockq_score.toFixed(4)}</td>
                         </tr>
                         <tr className="hover:bg-white/[0.02] transition-colors">
