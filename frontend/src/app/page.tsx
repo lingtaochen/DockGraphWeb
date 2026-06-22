@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { UploadCloud, FileType, CheckCircle, Activity, Download, Play, AlertCircle, Loader2, MousePointer2, Layers } from "lucide-react";
+import { UploadCloud, FileType, CheckCircle, Activity, Download, Play, AlertCircle, Loader2, MousePointer2, Layers, X } from "lucide-react";
 
 // The Viewer component needs to dynamically import 3dmol so it doesn't crash SSR
 function InteractiveViewer({ pdbUrl, chainMapping }: { pdbUrl: string, chainMapping: { "Protein A": string[], "Protein B": string[] } }) {
@@ -361,20 +361,32 @@ export default function DockingDashboard() {
                 <div className="p-4 rounded-xl border border-neutral-800 bg-black/20 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-white">Protein A (Receptor)</span>
-                    <input 
-                      type="text" 
-                      placeholder="Chains (e.g. A,B)" 
-                      value={recChains}
-                      onChange={e => setRecChains(e.target.value)}
-                      className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-1 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-indigo-500 w-32"
-                    />
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-neutral-500 uppercase tracking-wider font-medium">Chains (Optional)</span>
+                      <input 
+                        type="text" 
+                        placeholder="e.g. A,B" 
+                        value={recChains}
+                        onChange={e => setRecChains(e.target.value)}
+                        className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-1 text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-indigo-500 w-24"
+                      />
+                    </div>
                   </div>
                   <div className={`relative group rounded-lg border-2 border-dashed transition-all duration-300 py-4 flex flex-col items-center justify-center text-center overflow-hidden ${proteinA ? 'border-indigo-500/50 bg-indigo-500/5' : 'border-neutral-700 hover:border-neutral-500 bg-neutral-900'}`}>
-                    <input type="file" onChange={(e) => e.target.files && setProteinA(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" title="Upload Protein A" />
+                    {!proteinA && <input type="file" onChange={(e) => e.target.files && setProteinA(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" title="Upload Protein A" />}
                     {proteinA ? (
-                      <div className="flex items-center gap-2 pointer-events-none text-indigo-400">
-                        <CheckCircle className="w-5 h-5" />
-                        <p className="text-sm font-medium truncate max-w-[200px]">{proteinA.name}</p>
+                      <div className="flex items-center justify-between w-full px-6 z-50">
+                        <div className="flex items-center gap-2 text-indigo-400">
+                          <CheckCircle className="w-5 h-5" />
+                          <p className="text-sm font-medium truncate max-w-[200px]">{proteinA.name}</p>
+                        </div>
+                        <button 
+                          onClick={(e) => { e.stopPropagation(); setProteinA(null); }}
+                          className="p-1.5 rounded-md hover:bg-indigo-500/20 text-neutral-400 hover:text-indigo-300 transition-colors pointer-events-auto"
+                          title="Clear file"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
                       </div>
                     ) : (
                       <div className="flex flex-col items-center gap-2 pointer-events-none text-neutral-400">
@@ -389,20 +401,32 @@ export default function DockingDashboard() {
                 <div className="p-4 rounded-xl border border-neutral-800 bg-black/20 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-white">Protein B (Ligand)</span>
-                    <input 
-                      type="text" 
-                      placeholder="Chains (e.g. C)" 
-                      value={ligChains}
-                      onChange={e => setLigChains(e.target.value)}
-                      className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-1 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-emerald-500 w-32"
-                    />
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-neutral-500 uppercase tracking-wider font-medium">Chains (Optional)</span>
+                      <input 
+                        type="text" 
+                        placeholder="e.g. C" 
+                        value={ligChains}
+                        onChange={e => setLigChains(e.target.value)}
+                        className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-1 text-xs text-white placeholder-neutral-600 focus:outline-none focus:border-emerald-500 w-24"
+                      />
+                    </div>
                   </div>
                   <div className={`relative group rounded-lg border-2 border-dashed transition-all duration-300 py-4 flex flex-col items-center justify-center text-center overflow-hidden ${proteinB ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-neutral-700 hover:border-neutral-500 bg-neutral-900'}`}>
-                    <input type="file" onChange={(e) => e.target.files && setProteinB(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" title="Upload Protein B" />
+                    {!proteinB && <input type="file" onChange={(e) => e.target.files && setProteinB(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" title="Upload Protein B" />}
                     {proteinB ? (
-                      <div className="flex items-center gap-2 pointer-events-none text-emerald-400">
-                        <CheckCircle className="w-5 h-5" />
-                        <p className="text-sm font-medium truncate max-w-[200px]">{proteinB.name}</p>
+                      <div className="flex items-center justify-between w-full px-6 z-50">
+                        <div className="flex items-center gap-2 text-emerald-400">
+                          <CheckCircle className="w-5 h-5" />
+                          <p className="text-sm font-medium truncate max-w-[200px]">{proteinB.name}</p>
+                        </div>
+                        <button 
+                          onClick={(e) => { e.stopPropagation(); setProteinB(null); }}
+                          className="p-1.5 rounded-md hover:bg-emerald-500/20 text-neutral-400 hover:text-emerald-300 transition-colors pointer-events-auto"
+                          title="Clear file"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
                       </div>
                     ) : (
                       <div className="flex flex-col items-center gap-2 pointer-events-none text-neutral-400">
@@ -419,11 +443,20 @@ export default function DockingDashboard() {
                     <span className="text-sm font-medium text-white">Bound Structure <span className="text-neutral-500 font-normal">(Optional for eval)</span></span>
                   </div>
                   <div className={`relative group rounded-lg border-2 border-dashed transition-all duration-300 py-4 flex flex-col items-center justify-center text-center overflow-hidden ${proteinBound ? 'border-purple-500/50 bg-purple-500/5' : 'border-neutral-700 hover:border-neutral-500 bg-neutral-900'}`}>
-                    <input type="file" onChange={(e) => e.target.files && setProteinBound(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" title="Upload Bound Structure" />
+                    {!proteinBound && <input type="file" onChange={(e) => e.target.files && setProteinBound(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" title="Upload Bound Structure" />}
                     {proteinBound ? (
-                      <div className="flex items-center gap-2 pointer-events-none text-purple-400">
-                        <CheckCircle className="w-5 h-5" />
-                        <p className="text-sm font-medium truncate max-w-[200px]">{proteinBound.name}</p>
+                      <div className="flex items-center justify-between w-full px-6 z-50">
+                        <div className="flex items-center gap-2 text-purple-400">
+                          <CheckCircle className="w-5 h-5" />
+                          <p className="text-sm font-medium truncate max-w-[200px]">{proteinBound.name}</p>
+                        </div>
+                        <button 
+                          onClick={(e) => { e.stopPropagation(); setProteinBound(null); }}
+                          className="p-1.5 rounded-md hover:bg-purple-500/20 text-neutral-400 hover:text-purple-300 transition-colors pointer-events-auto"
+                          title="Clear file"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
                       </div>
                     ) : (
                       <div className="flex flex-col items-center gap-2 pointer-events-none text-neutral-400">
