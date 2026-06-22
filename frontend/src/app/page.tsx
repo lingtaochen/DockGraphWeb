@@ -230,38 +230,49 @@ export default function DockingDashboard() {
   const fileInputA = useRef<HTMLInputElement>(null);
   const fileInputB = useRef<HTMLInputElement>(null);
 
-  const loadTestSample = () => {
+  const loadTestSample = async () => {
     setError(null);
     setLoading(true);
     setResult(null);
-    setProteinA(new File([""], "1A2K_r_u.pdb"));
-    setProteinB(new File([""], "1A2K_l_u.pdb"));
-    setProteinBound(new File([""], "1A2K_b.pdb"));
-    setRecChains("A,B");
-    setLigChains("C");
 
-    setTimeout(() => {
-      setResult({
-        metrics: {
-          dockq_score: 0.9897,
-          displacement: 0.09
-        },
-        chain_mapping: {
-          "Protein A": ["A", "B"],
-          "Protein B": ["C"]
-        },
-        evaluation: {
-          dockq: 0.9792,
-          fnat: 1.0000,
-          irmsd: 0.3247,
-          lrmsd: 1.1396,
-          quality: "high",
-          acceptable_plus: true
-        },
-        output_url: "/1A2K_predicted.pdb"
-      });
+    try {
+      const aBlob = await fetch('/1A2K_r_u.pdb').then(r => r.blob());
+      const bBlob = await fetch('/1A2K_l_u.pdb').then(r => r.blob());
+      const boundBlob = await fetch('/1A2K_b.pdb').then(r => r.blob());
+
+      setProteinA(new File([aBlob], "1A2K_r_u.pdb"));
+      setProteinB(new File([bBlob], "1A2K_l_u.pdb"));
+      setProteinBound(new File([boundBlob], "1A2K_b.pdb"));
+      setRecChains("A,B");
+      setLigChains("C");
+
+      setTimeout(() => {
+        setResult({
+          metrics: {
+            dockq_score: 0.9897,
+            displacement: 0.09
+          },
+          chain_mapping: {
+            "Protein A": ["A", "B"],
+            "Protein B": ["C"]
+          },
+          evaluation: {
+            dockq: 0.9792,
+            fnat: 1.0000,
+            irmsd: 0.3247,
+            lrmsd: 1.1396,
+            quality: "high",
+            acceptable_plus: true
+          },
+          output_url: "/1A2K_predicted.pdb"
+        });
+        setLoading(false);
+      }, 1500);
+    } catch (e) {
+      console.error(e);
+      setError("Failed to load local test sample files.");
       setLoading(false);
-    }, 1500);
+    }
   };
 
   const runDocking = async () => {
