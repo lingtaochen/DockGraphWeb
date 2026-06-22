@@ -38,9 +38,15 @@ def _chains(pdb):
 def _write(rec_pdb, lig_pdb, pred, rc, lc, out):
     parser = PDBParser(QUIET=True)
     ns = Structure.Structure('pred'); nm = Model.Model(0); ns.add(nm)
+    
+    final_rec_chains = []
     for ch in next(parser.get_structure('r', rec_pdb).get_models()):
-        if rc is None or ch.id in rc: nm.add(ch.copy())
+        if rc is None or ch.id in rc: 
+            nm.add(ch.copy())
+            final_rec_chains.append(ch.id)
+            
     ci = 0
+    final_lig_chains = []
     for ch in next(parser.get_structure('l', lig_pdb).get_models()):
         if lc and ch.id not in lc: continue
         nc = ch.copy()
@@ -54,7 +60,10 @@ def _write(rec_pdb, lig_pdb, pred, rc, lc, out):
             for x in 'XYZWVU':
                 if not nm.has_id(x): nc.id = x; break
         nm.add(nc)
+        final_lig_chains.append(nc.id)
+        
     io = PDBIO(); io.set_structure(ns); io.save(str(out))
+    return final_rec_chains, final_lig_chains
 
 def _apply_transform(coords, rotation, translation):
     angle = torch.norm(rotation)
@@ -76,9 +85,15 @@ class DockGraphModel:
         self.model = torch.jit.load(str(model_path), map_location=self.device)
         self.model.eval()
 
-    def predict(self, receptor_pdb, ligand_pdb, output_pdb):
-        rec_chains = _chains(receptor_pdb)
-        lig_chains = _chains(ligand_pdb)
+    def predict(self, receptor_pdb, ligand_pdb, output_pdb, bound_pdb=None, rec_chains=None, lig_chains=None):
+        import sys
+        import os
+        sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'DockGraph', 'scripts'))
+        from step6_evaluate import compute_fnat, compute_lrmsd, compute_irmsd, compute_dockq, capri_quality
+        from step7_predict import extract_bound_ligand_coords
+
+        rec_chains = _chains(receptor_pdb) if rec_chains is None else rec_chains
+        lig_chains = _chains(ligand_pdb) if lig_chains is None else lig_chains
         
         rf = _extract(receptor_pdb, rec_chains)
         lf = _extract(ligand_pdb, lig_chains)
@@ -95,9 +110,37 @@ class DockGraphModel:
         pn = pc.cpu().numpy()
         displacement = np.linalg.norm(pn.mean(0) - lf['coords'].mean(0))
         
-        _write(receptor_pdb, ligand_pdb, pn, rec_chains, lig_chains, output_pdb)
+        final_rec, final_lig = _write(receptor_pdb, ligand_pdb, pn, rec_chains, lig_chains, output_pdb)
         
+        evaluation = None
+        if bound_pdb:
+            native_lig_coords = extract_bound_ligand_coords(bound_pdb, lig_chains)
+            n = min(len(pn), len(native_lig_coords))
+            if n > 0:
+                pred_lig = pn[:n]
+                native_lig = native_lig_coords[:n]
+                pred_rec = rf['coords']
+                native_rec = rf['coords']
+                
+                fnat = compute_fnat(pred_rec, pred_lig, native_rec, native_lig)
+                lrmsd = compute_lrmsd(pred_rec, pred_lig, native_rec, native_lig)
+                irmsd = compute_irmsd(pred_rec, pred_lig, native_rec, native_lig)
+                dockq = compute_dockq(irmsd, lrmsd, fnat)
+                quality = capri_quality(dockq)
+                
+                evaluation = {
+                    "dockq": float(dockq),
+                    "fnat": float(fnat),
+                    "irmsd": float(irmsd),
+                    "lrmsd": float(lrmsd),
+                    "quality": quality,
+                    "acceptable_plus": bool(dockq >= 0.23)
+                }
+
         return {
             "confidence": float(conf.item()),
-            "displacement": float(displacement)
+            "displacement": float(displacement),
+            "receptor_chains": final_rec,
+            "ligand_chains": final_lig,
+            "evaluation": evaluation
         }

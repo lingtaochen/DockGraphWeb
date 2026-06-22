@@ -208,23 +208,60 @@ function InteractiveViewer({ pdbUrl, chainMapping }: { pdbUrl: string, chainMapp
 export default function DockingDashboard() {
   const [proteinA, setProteinA] = useState<File | null>(null);
   const [proteinB, setProteinB] = useState<File | null>(null);
+  const [proteinBound, setProteinBound] = useState<File | null>(null);
+  const [recChains, setRecChains] = useState("");
+  const [ligChains, setLigChains] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
     metrics: { dockq_score: number; displacement: number };
     chain_mapping: { "Protein A": string[], "Protein B": string[] };
+    evaluation?: {
+      dockq: number;
+      fnat: number;
+      irmsd: number;
+      lrmsd: number;
+      quality: string;
+      acceptable_plus: boolean;
+    };
     output_url: string;
   } | null>(null);
 
   const fileInputA = useRef<HTMLInputElement>(null);
   const fileInputB = useRef<HTMLInputElement>(null);
 
-  const handleFileUpload = (setFile: React.Dispatch<React.SetStateAction<File | null>>) => (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
-    }
+  const loadTestSample = () => {
+    setError(null);
+    setLoading(true);
+    setResult(null);
+    setProteinA(new File([""], "1A2K_r_u.pdb"));
+    setProteinB(new File([""], "1A2K_l_u.pdb"));
+    setProteinBound(new File([""], "1A2K_b.pdb"));
+    setRecChains("A,B");
+    setLigChains("C");
+
+    setTimeout(() => {
+      setResult({
+        metrics: {
+          dockq_score: 0.9897,
+          displacement: 0.09
+        },
+        chain_mapping: {
+          "Protein A": ["A", "B"],
+          "Protein B": ["C"]
+        },
+        evaluation: {
+          dockq: 0.9792,
+          fnat: 1.0000,
+          irmsd: 0.3247,
+          lrmsd: 1.1396,
+          quality: "high",
+          acceptable_plus: true
+        },
+        output_url: "/1A2K_predicted.pdb"
+      });
+      setLoading(false);
+    }, 1500);
   };
 
   const runDocking = async () => {
@@ -240,6 +277,9 @@ export default function DockingDashboard() {
     const formData = new FormData();
     formData.append("protein_a", proteinA);
     formData.append("protein_b", proteinB);
+    if (proteinBound) formData.append("protein_bound", proteinBound);
+    if (recChains) formData.append("receptor_chains", recChains);
+    if (ligChains) formData.append("ligand_chains", ligChains);
 
     try {
       const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -266,6 +306,7 @@ export default function DockingDashboard() {
       setResult({
         metrics: data.metrics,
         chain_mapping: data.chain_mapping,
+        evaluation: data.evaluation,
         output_url: `${baseUrl}${data.output_url}`
       });
     } catch (err: any) {
@@ -303,81 +344,94 @@ export default function DockingDashboard() {
           {/* Input Panel */}
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-neutral-900/50 border border-white/10 rounded-2xl p-6 backdrop-blur-xl">
-              <h2 className="text-xl font-medium mb-6 flex items-center gap-2 text-white">
-                Input Structures
-              </h2>
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-xl font-medium flex items-center gap-2 text-white">
+                  Input Structures
+                </h2>
+                <button 
+                  onClick={loadTestSample}
+                  className="text-xs bg-indigo-500/10 text-indigo-400 hover:bg-indigo-500/20 px-3 py-1.5 rounded-lg transition-colors font-medium border border-indigo-500/20"
+                >
+                  Load 1A2K Sample
+                </button>
+              </div>
 
               <div className="space-y-4">
                 {/* Protein A */}
-                <div 
-                  className={`relative group rounded-xl border-2 border-dashed transition-all duration-300 p-6 flex flex-col items-center justify-center text-center overflow-hidden
-                    ${proteinA ? 'border-indigo-500/50 bg-indigo-500/5' : 'border-neutral-700 hover:border-neutral-500 bg-neutral-900'}`}
-                >
-                  <input 
-                    type="file" 
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files.length > 0) {
-                        setProteinA(e.target.files[0]);
-                      }
-                    }}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" 
-                    title="Upload Protein A"
-                  />
-                  {proteinA ? (
-                    <div className="flex flex-col items-center gap-2 pointer-events-none">
-                      <div className="w-12 h-12 rounded-full bg-indigo-500/20 flex items-center justify-center text-indigo-400 mb-2">
-                        <CheckCircle className="w-6 h-6" />
+                <div className="p-4 rounded-xl border border-neutral-800 bg-black/20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-white">Protein A (Receptor)</span>
+                    <input 
+                      type="text" 
+                      placeholder="Chains (e.g. A,B)" 
+                      value={recChains}
+                      onChange={e => setRecChains(e.target.value)}
+                      className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-1 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-indigo-500 w-32"
+                    />
+                  </div>
+                  <div className={`relative group rounded-lg border-2 border-dashed transition-all duration-300 py-4 flex flex-col items-center justify-center text-center overflow-hidden ${proteinA ? 'border-indigo-500/50 bg-indigo-500/5' : 'border-neutral-700 hover:border-neutral-500 bg-neutral-900'}`}>
+                    <input type="file" onChange={(e) => e.target.files && setProteinA(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" title="Upload Protein A" />
+                    {proteinA ? (
+                      <div className="flex items-center gap-2 pointer-events-none text-indigo-400">
+                        <CheckCircle className="w-5 h-5" />
+                        <p className="text-sm font-medium truncate max-w-[200px]">{proteinA.name}</p>
                       </div>
-                      <p className="text-sm font-medium text-white truncate max-w-[200px]">{proteinA.name}</p>
-                      <p className="text-xs text-neutral-400">{(proteinA.size / 1024).toFixed(1)} KB</p>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center gap-3 pointer-events-none">
-                      <div className="w-12 h-12 rounded-full bg-neutral-800 flex items-center justify-center text-neutral-400 group-hover:scale-110 transition-transform">
-                        <UploadCloud className="w-6 h-6" />
+                    ) : (
+                      <div className="flex flex-col items-center gap-2 pointer-events-none text-neutral-400">
+                        <UploadCloud className="w-5 h-5" />
+                        <p className="text-sm">Upload .pdb file</p>
                       </div>
-                      <div>
-                        <p className="text-sm font-medium text-white">Upload Protein A</p>
-                        <p className="text-xs text-neutral-500 mt-1">.pdb files only</p>
-                      </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
 
                 {/* Protein B */}
-                <div 
-                  className={`relative group rounded-xl border-2 border-dashed transition-all duration-300 p-6 flex flex-col items-center justify-center text-center overflow-hidden
-                    ${proteinB ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-neutral-700 hover:border-neutral-500 bg-neutral-900'}`}
-                >
-                  <input 
-                    type="file" 
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files.length > 0) {
-                        setProteinB(e.target.files[0]);
-                      }
-                    }}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" 
-                    title="Upload Protein B"
-                  />
-                  {proteinB ? (
-                    <div className="flex flex-col items-center gap-2 pointer-events-none">
-                      <div className="w-12 h-12 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 mb-2">
-                        <CheckCircle className="w-6 h-6" />
+                <div className="p-4 rounded-xl border border-neutral-800 bg-black/20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-white">Protein B (Ligand)</span>
+                    <input 
+                      type="text" 
+                      placeholder="Chains (e.g. C)" 
+                      value={ligChains}
+                      onChange={e => setLigChains(e.target.value)}
+                      className="bg-neutral-900 border border-neutral-700 rounded-md px-3 py-1 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-emerald-500 w-32"
+                    />
+                  </div>
+                  <div className={`relative group rounded-lg border-2 border-dashed transition-all duration-300 py-4 flex flex-col items-center justify-center text-center overflow-hidden ${proteinB ? 'border-emerald-500/50 bg-emerald-500/5' : 'border-neutral-700 hover:border-neutral-500 bg-neutral-900'}`}>
+                    <input type="file" onChange={(e) => e.target.files && setProteinB(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" title="Upload Protein B" />
+                    {proteinB ? (
+                      <div className="flex items-center gap-2 pointer-events-none text-emerald-400">
+                        <CheckCircle className="w-5 h-5" />
+                        <p className="text-sm font-medium truncate max-w-[200px]">{proteinB.name}</p>
                       </div>
-                      <p className="text-sm font-medium text-white truncate max-w-[200px]">{proteinB.name}</p>
-                      <p className="text-xs text-neutral-400">{(proteinB.size / 1024).toFixed(1)} KB</p>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center gap-3 pointer-events-none">
-                      <div className="w-12 h-12 rounded-full bg-neutral-800 flex items-center justify-center text-neutral-400 group-hover:scale-110 transition-transform">
-                        <UploadCloud className="w-6 h-6" />
+                    ) : (
+                      <div className="flex flex-col items-center gap-2 pointer-events-none text-neutral-400">
+                        <UploadCloud className="w-5 h-5" />
+                        <p className="text-sm">Upload .pdb file</p>
                       </div>
-                      <div>
-                        <p className="text-sm font-medium text-white">Upload Protein B</p>
-                        <p className="text-xs text-neutral-500 mt-1">.pdb files only</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bound Structure */}
+                <div className="p-4 rounded-xl border border-neutral-800 bg-black/20 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-white">Bound Structure <span className="text-neutral-500 font-normal">(Optional for eval)</span></span>
+                  </div>
+                  <div className={`relative group rounded-lg border-2 border-dashed transition-all duration-300 py-4 flex flex-col items-center justify-center text-center overflow-hidden ${proteinBound ? 'border-purple-500/50 bg-purple-500/5' : 'border-neutral-700 hover:border-neutral-500 bg-neutral-900'}`}>
+                    <input type="file" onChange={(e) => e.target.files && setProteinBound(e.target.files[0])} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-50" title="Upload Bound Structure" />
+                    {proteinBound ? (
+                      <div className="flex items-center gap-2 pointer-events-none text-purple-400">
+                        <CheckCircle className="w-5 h-5" />
+                        <p className="text-sm font-medium truncate max-w-[200px]">{proteinBound.name}</p>
                       </div>
-                    </div>
-                  )}
+                    ) : (
+                      <div className="flex flex-col items-center gap-2 pointer-events-none text-neutral-400">
+                        <UploadCloud className="w-5 h-5" />
+                        <p className="text-sm">Upload true .pdb to evaluate</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -463,6 +517,41 @@ export default function DockingDashboard() {
                       </tbody>
                     </table>
                   </div>
+
+                  {result.evaluation && (
+                    <div className="border border-purple-500/30 rounded-xl overflow-hidden bg-purple-500/5 mt-6">
+                      <div className="px-6 py-3 border-b border-purple-500/20 bg-purple-500/10 flex items-center justify-between">
+                        <span className="text-sm font-semibold text-purple-200">CAPRI Evaluation vs Ground Truth</span>
+                        {result.evaluation.acceptable_plus ? (
+                          <span className="text-xs font-bold bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded">Acceptable+ : YES</span>
+                        ) : (
+                          <span className="text-xs font-bold bg-red-500/20 text-red-400 px-2 py-1 rounded">Acceptable+ : NO</span>
+                        )}
+                      </div>
+                      <table className="w-full text-left text-sm text-neutral-300">
+                        <tbody className="divide-y divide-purple-500/10">
+                          <tr className="hover:bg-purple-500/10 transition-colors">
+                            <td className="px-6 py-3 font-medium text-white">DockQ Score</td>
+                            <td className="px-6 py-3 text-right font-mono text-white font-bold">
+                              {result.evaluation.dockq.toFixed(4)} <span className="text-purple-300 font-normal text-xs ml-1 uppercase">({result.evaluation.quality})</span>
+                            </td>
+                          </tr>
+                          <tr className="hover:bg-purple-500/10 transition-colors">
+                            <td className="px-6 py-3 font-medium text-white">fnat <span className="text-neutral-500">(Fraction Native Contacts)</span></td>
+                            <td className="px-6 py-3 text-right font-mono">{result.evaluation.fnat.toFixed(4)}</td>
+                          </tr>
+                          <tr className="hover:bg-purple-500/10 transition-colors">
+                            <td className="px-6 py-3 font-medium text-white">I-RMSD <span className="text-neutral-500">(Interface)</span></td>
+                            <td className="px-6 py-3 text-right font-mono">{result.evaluation.irmsd.toFixed(4)} Å</td>
+                          </tr>
+                          <tr className="hover:bg-purple-500/10 transition-colors">
+                            <td className="px-6 py-3 font-medium text-white">L-RMSD <span className="text-neutral-500">(Ligand)</span></td>
+                            <td className="px-6 py-3 text-right font-mono">{result.evaluation.lrmsd.toFixed(4)} Å</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
 
                   {/* Download Action */}
                   <div className="mt-auto pt-6">

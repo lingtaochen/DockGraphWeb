@@ -1,4 +1,5 @@
-from fastapi import FastAPI, UploadFile, File
+from typing import Optional
+from fastapi import FastAPI, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 import shutil
@@ -37,7 +38,13 @@ def startup_event():
         print(f"Warning: Model not found at {model_path}. Please set MODEL_PATH.")
 
 @app.post("/dock")
-async def dock(protein_a: UploadFile = File(...), protein_b: UploadFile = File(...)):
+async def dock(
+    protein_a: UploadFile = File(...), 
+    protein_b: UploadFile = File(...),
+    protein_bound: Optional[UploadFile] = File(None),
+    receptor_chains: Optional[str] = Form(None),
+    ligand_chains: Optional[str] = Form(None)
+):
     if not model:
         return {"error": "Model not loaded"}
 
@@ -51,16 +58,37 @@ async def dock(protein_a: UploadFile = File(...), protein_b: UploadFile = File(.
         with open(pdb_b_path, "wb") as f:
             shutil.copyfileobj(protein_b.file, f)
 
+        bound_path = None
+        if protein_bound:
+            bound_path = tmpdir / protein_bound.filename
+            with open(bound_path, "wb") as f:
+                shutil.copyfileobj(protein_bound.file, f)
+
+        rec_chains_list = [c.strip() for c in receptor_chains.split(',')] if receptor_chains else None
+        lig_chains_list = [c.strip() for c in ligand_chains.split(',')] if ligand_chains else None
+
         output_filename = f"docked_{uuid.uuid4().hex[:8]}.pdb"
         output_pdb_path = STATIC_DIR / output_filename
         
-        metrics = model.predict(str(pdb_a_path), str(pdb_b_path), str(output_pdb_path))
+        metrics = model.predict(
+            str(pdb_a_path), 
+            str(pdb_b_path), 
+            str(output_pdb_path),
+            bound_pdb=str(bound_path) if bound_path else None,
+            rec_chains=rec_chains_list,
+            lig_chains=lig_chains_list
+        )
 
         return {
             "metrics": {
                 "dockq_score": metrics["confidence"],
                 "displacement": metrics["displacement"]
             },
+            "chain_mapping": {
+                "Protein A": metrics["receptor_chains"],
+                "Protein B": metrics["ligand_chains"]
+            },
+            "evaluation": metrics.get("evaluation"),
             "output_url": f"/download/{output_filename}"
         }
 
