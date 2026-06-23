@@ -58,6 +58,7 @@ async def dock(
         with open(pdb_b_path, "wb") as f:
             shutil.copyfileobj(protein_b.file, f)
 
+        print(f"protein_bound={protein_bound}")
         bound_path = None
         if protein_bound:
             bound_path = tmpdir / protein_bound.filename

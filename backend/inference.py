@@ -116,6 +116,7 @@ class DockGraphModel:
         if bound_pdb:
             native_lig_coords = extract_bound_ligand_coords(bound_pdb, lig_chains)
             n = min(len(pn), len(native_lig_coords))
+            print(f"n={n}, lig_chains={lig_chains}, pn={len(pn)}, bound_pdb={bound_pdb}")
             if n > 0:
                 pred_lig = pn[:n]
                 native_lig = native_lig_coords[:n]
