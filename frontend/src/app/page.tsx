@@ -305,7 +305,7 @@ export default function DockingDashboard() {
 
       if (!response.ok) {
         if (response.status === 502 || response.status === 504 || response.status === 404) {
-          throw new Error("The backend server is currently offline. Please ensure your Mac server and tunnel are running.");
+          throw new Error("The backend server is currently offline. Please use \"Load 1A2K Sample\" as a sample to see the website prototype.");
         }
         throw new Error("Docking prediction failed on the server.");
       }
@@ -323,7 +323,7 @@ export default function DockingDashboard() {
     } catch (err: any) {
       console.error(err);
       if (err.name === "TypeError" && err.message.includes("fetch")) {
-        setError("The backend server is currently offline. Please ensure your Mac server and tunnel are running.");
+        setError("The backend server is currently offline. Please use \"Load 1A2K Sample\" as a sample to see the website prototype.");
       } else {
         setError(err.message || "An unexpected error occurred.");
       }
@@ -526,9 +526,9 @@ export default function DockingDashboard() {
               {loading && (
                 <div className="flex-1 border-2 border-dashed border-indigo-500/20 rounded-xl flex flex-col items-center justify-center text-center p-8 bg-indigo-500/5">
                   <Loader2 className="w-10 h-10 text-indigo-400 animate-spin mb-6" />
-                  <h3 className="text-lg font-medium text-white mb-2 animate-pulse">Running Neural Inference...</h3>
+                  <h3 className="text-lg font-medium text-white mb-2 animate-pulse">Model is running...</h3>
                   <p className="text-sm text-neutral-400">
-                    Propagating graph features and aligning structures in SE(3).
+                    Please wait while the structures are being analyzed.
                   </p>
                 </div>
               )}

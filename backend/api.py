@@ -25,6 +25,10 @@ STATIC_DIR.mkdir(exist_ok=True)
 MODEL_PATH = os.getenv("MODEL_PATH", "DockGraph/experiments/pretrained/dockgraph.pt")
 model = None
 
+@app.get("/")
+def read_root():
+    return {"status": "ok", "message": "DockGraph API is running and ready!"}
+
 @app.on_event("startup")
 def startup_event():
     global model
