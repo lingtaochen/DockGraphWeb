@@ -1,7 +1,7 @@
-fastapi
-uvicorn
-python-multipart
-torch
-numpy
-biopython
-scipy
+fastapi==0.137.2
+uvicorn==0.49.0
+python-multipart==0.0.32
+torch==2.9.1
+numpy==2.2.6
+biopython==1.86
+scipy==1.15.3

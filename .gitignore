@@ -15,6 +15,7 @@ node_modules/
 
 # Local References
 LAUNCH_INSTRUCTIONS.txt
+new_server_setup.txt
 
 # Outputs
 static_outputs/
