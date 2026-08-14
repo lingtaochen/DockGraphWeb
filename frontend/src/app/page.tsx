@@ -212,6 +212,7 @@ export default function DockingDashboard() {
   const [recChains, setRecChains] = useState("");
   const [ligChains, setLigChains] = useState("");
   const [loading, setLoading] = useState(false);
+  const [queuePosition, setQueuePosition] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
     metrics: { dockq_score: number; displacement: number };
@@ -233,6 +234,7 @@ export default function DockingDashboard() {
   const loadTestSample = async () => {
     setError(null);
     setLoading(true);
+    setQueuePosition(null);
     setResult(null);
 
     try {
@@ -280,9 +282,24 @@ export default function DockingDashboard() {
       setError("Please upload both Protein A and Protein B PDB files.");
       return;
     }
+
+    const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15MB limit
+    if (proteinA.size > MAX_FILE_SIZE) {
+      setError("Protein A file exceeds the maximum allowed size of 15MB.");
+      return;
+    }
+    if (proteinB.size > MAX_FILE_SIZE) {
+      setError("Protein B file exceeds the maximum allowed size of 15MB.");
+      return;
+    }
+    if (proteinBound && proteinBound.size > MAX_FILE_SIZE) {
+      setError("Bound structure file exceeds the maximum allowed size of 15MB.");
+      return;
+    }
     
     setError(null);
     setLoading(true);
+    setQueuePosition(null);
     setResult(null);
 
     const formData = new FormData();
@@ -307,19 +324,75 @@ export default function DockingDashboard() {
         if (response.status === 502 || response.status === 504 || response.status === 404) {
           throw new Error("The backend server is currently offline. Please use \"Load 1A2K Sample\" as a sample to see the website prototype.");
         }
-        throw new Error("Docking prediction failed on the server.");
+        const errJson = await response.json().catch(() => null);
+        throw new Error(errJson?.detail || errJson?.error || "Docking submission failed on the server.");
       }
 
-      const data = await response.json();
-      if (data.error) {
-        throw new Error(data.error);
+      const initData = await response.json();
+      if (initData.error || initData.detail) {
+        throw new Error(initData.error || initData.detail);
       }
-      setResult({
-        metrics: data.metrics,
-        chain_mapping: data.chain_mapping,
-        evaluation: data.evaluation,
-        output_url: `${baseUrl}${data.output_url}`
-      });
+
+      // If async job queue system is active
+      if (initData.job_id) {
+        const jobId = initData.job_id;
+        if (initData.queue_position && initData.queue_position > 0) {
+          setQueuePosition(initData.queue_position);
+        }
+
+        const pollInterval = 600;
+        const maxPollDuration = 300000; // 5 mins timeout
+        const startTime = Date.now();
+
+        while (true) {
+          await new Promise(res => setTimeout(res, pollInterval));
+
+          if (Date.now() - startTime > maxPollDuration) {
+            throw new Error("Prediction request timed out. Please try again.");
+          }
+
+          const statusRes = await fetch(`${baseUrl}/job/${jobId}`, {
+            headers: {
+              "Bypass-Tunnel-Reminder": "true",
+              "ngrok-skip-browser-warning": "true"
+            }
+          });
+
+          if (!statusRes.ok) {
+            throw new Error("Lost connection to server while waiting for prediction.");
+          }
+
+          const jobData = await statusRes.json();
+
+          if (jobData.status === "queued") {
+            if (jobData.queue_position > 0) {
+              setQueuePosition(jobData.queue_position);
+            }
+          } else if (jobData.status === "running") {
+            // Remove queue message once started
+            setQueuePosition(null);
+          } else if (jobData.status === "completed") {
+            setQueuePosition(null);
+            setResult({
+              metrics: jobData.result.metrics,
+              chain_mapping: jobData.result.chain_mapping,
+              evaluation: jobData.result.evaluation,
+              output_url: `${baseUrl}${jobData.result.output_url}`
+            });
+            break;
+          } else if (jobData.status === "error") {
+            throw new Error(jobData.error || "Docking prediction failed on server.");
+          }
+        }
+      } else {
+        // Fallback for direct responses
+        setResult({
+          metrics: initData.metrics,
+          chain_mapping: initData.chain_mapping,
+          evaluation: initData.evaluation,
+          output_url: `${baseUrl}${initData.output_url}`
+        });
+      }
     } catch (err: any) {
       console.error(err);
       if (err.name === "TypeError" && err.message.includes("fetch")) {
@@ -329,6 +402,7 @@ export default function DockingDashboard() {
       }
     } finally {
       setLoading(false);
+      setQueuePosition(null);
     }
   };
 
@@ -524,13 +598,31 @@ export default function DockingDashboard() {
               )}
 
               {loading && (
-                <div className="flex-1 border-2 border-dashed border-indigo-500/20 rounded-xl flex flex-col items-center justify-center text-center p-8 bg-indigo-500/5">
-                  <Loader2 className="w-10 h-10 text-indigo-400 animate-spin mb-6" />
-                  <h3 className="text-lg font-medium text-white mb-2 animate-pulse">Model is running...</h3>
-                  <p className="text-sm text-neutral-400">
-                    Please wait while the structures are being analyzed.
-                  </p>
-                </div>
+                <>
+                  {queuePosition !== null && queuePosition > 0 ? (
+                    <div className="flex-1 border-2 border-dashed border-amber-500/30 rounded-xl flex flex-col items-center justify-center text-center p-8 bg-amber-500/5">
+                      <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-4 text-amber-400 shadow-lg shadow-amber-500/5">
+                        <Layers className="w-7 h-7 animate-pulse" />
+                      </div>
+                      <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold uppercase tracking-wider mb-3">
+                        <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                        Queue Position: #{queuePosition}
+                      </div>
+                      <h3 className="text-lg font-medium text-white mb-2">Waiting in Queue...</h3>
+                      <p className="text-sm text-neutral-400 max-w-sm">
+                        The server is currently computing another prediction. Your job will start automatically as soon as the GPU is free.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex-1 border-2 border-dashed border-indigo-500/20 rounded-xl flex flex-col items-center justify-center text-center p-8 bg-indigo-500/5">
+                      <Loader2 className="w-10 h-10 text-indigo-400 animate-spin mb-6" />
+                      <h3 className="text-lg font-medium text-white mb-2 animate-pulse">Model is running...</h3>
+                      <p className="text-sm text-neutral-400">
+                        Please wait while the structures are being analyzed.
+                      </p>
+                    </div>
+                  )}
+                </>
               )}
 
               {result && (
